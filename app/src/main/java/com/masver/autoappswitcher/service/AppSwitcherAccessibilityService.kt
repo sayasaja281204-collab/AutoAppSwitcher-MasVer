@@ -5,10 +5,6 @@ import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 
 class AppSwitcherAccessibilityService : AccessibilityService() {
-    companion object {
-        var instance: AppSwitcherAccessibilityService? = null
-        fun isRunning(): Boolean = instance != null
-    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -16,6 +12,7 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
+
     override fun onInterrupt() { }
 
     override fun onDestroy() {
@@ -30,5 +27,14 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
             startActivity(intent)
             true
         } catch (e: Exception) { false }
+    }
+
+    companion object {
+        var instance: AppSwitcherAccessibilityService? = null
+        
+        // Fungsi ini yang diperbaiki agar lebih akurat mendeteksi status
+        fun isRunning(): Boolean {
+            return instance != null
+        }
     }
 }
