@@ -3,6 +3,7 @@ package com.masver.autoappswitcher
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -35,7 +36,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUI() {
-        b.tvOwner.text = "OWNER: MAS VER"
+        // Set nilai awal untuk durasi
         b.etDur1.setText(prefs.duration1.toString())
         b.etDur2.setText(prefs.duration2.toString())
 
@@ -57,10 +58,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
+            // CEK IZIN OVERLAY (TAMPIL DI ATAS APLIKASI LAIN)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                startActivity(intent)
+                Toast.makeText(this, "Izinkan 'Tampil di atas aplikasi lain' untuk fitur melayang", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+
             if (prefs.loadApps().isEmpty()) {
                 Toast.makeText(this, "Pilih minimal 1 aplikasi", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            
             sendServiceAction(SwitcherService.ACTION_START)
         }
 
@@ -69,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         b.btnStop.setOnClickListener { sendServiceAction(SwitcherService.ACTION_STOP) }
         b.btnAccessibility.setOnClickListener { openAccessibilitySettings() }
 
+        // Callback update UI dari Service
         SwitcherService.onStateUpdate = { runOnUiThread { updateDashboard() } }
     }
 
@@ -81,16 +92,18 @@ class MainActivity : AppCompatActivity() {
     private fun updateDashboard() {
         b.tvCurrentApp.text = SwitcherService.currentApp
         b.tvNextApp.text = SwitcherService.nextApp
-        b.tvRound.text = "PUTARAN ${SwitcherService.currentRound}"
-        b.tvCountdown.text = "${SwitcherService.countdown}s"
+        b.tvRound.text = "Putaran ${SwitcherService.currentRound}"
+        b.tvCountdown.text = "${SwitcherService.countdown}"
         b.tvAppCount.text = "${prefs.loadApps().size} APP"
+        
         b.tvStatus.text = when {
-            SwitcherService.isPaused -> "PAUSED"
-            SwitcherService.isRunning -> "RUNNING"
-            else -> "IDLE"
+            SwitcherService.isPaused -> "Paused"
+            SwitcherService.isRunning -> "Running"
+            else -> "Idle"
         }
+        
         b.tvAccStatus.text = if (AppSwitcherAccessibilityService.isRunning())
-            "ACCESSIBILITY: ON" else "ACCESSIBILITY: OFF"
+            "Accessibility : ON" else "Accessibility : OFF"
     }
 
     private fun openAccessibilitySettings() {
