@@ -10,6 +10,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://jitpack.io") } // Tambahan server cadangan
     }
 }
 rootProject.name = "Auto App Switcher"
