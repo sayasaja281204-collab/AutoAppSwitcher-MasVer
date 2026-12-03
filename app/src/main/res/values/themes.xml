@@ -1,11 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
     <style name="Theme.AutoAppSwitcher" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#00F5FF</item>
-        <item name="colorPrimaryVariant">#0A0E1A</item>
-        <item name="colorOnPrimary">#0A0E1A</item>
-        <item name="android:statusBarColor">#0A0E1A</item>
-        <item name="android:navigationBarColor">#0A0E1A</item>
-        <item name="android:windowBackground">#0A0E1A</item>
+        <item name="colorPrimary">#2A73FF</item>
+        <item name="colorPrimaryVariant">#1E5EDB</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">#E8F0FE</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#E8F0FE</item>
+        <item name="android:navigationBarColor">#E8F0FE</item>
     </style>
 
     <style name="Theme.AutoAppSwitcher.Splash" parent="Theme.AutoAppSwitcher">
