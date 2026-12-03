@@ -36,7 +36,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUI() {
-        // Set nilai awal untuk durasi
         b.etDur1.setText(prefs.duration1.toString())
         b.etDur2.setText(prefs.duration2.toString())
 
@@ -58,11 +57,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
-            // CEK IZIN OVERLAY (TAMPIL DI ATAS APLIKASI LAIN)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivity(intent)
-                Toast.makeText(this, "Izinkan 'Tampil di atas aplikasi lain' untuk fitur melayang", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Izinkan 'Tampil di atas aplikasi lain'", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
 
@@ -79,7 +77,6 @@ class MainActivity : AppCompatActivity() {
         b.btnStop.setOnClickListener { sendServiceAction(SwitcherService.ACTION_STOP) }
         b.btnAccessibility.setOnClickListener { openAccessibilitySettings() }
 
-        // Callback update UI dari Service
         SwitcherService.onStateUpdate = { runOnUiThread { updateDashboard() } }
     }
 
@@ -90,7 +87,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDashboard() {
-        b.tvCurrentApp.text = SwitcherService.currentApp
+        // b.tvCurrentApp.text = SwitcherService.currentApp // <--- BARIS INI DIHAPUS
         b.tvNextApp.text = SwitcherService.nextApp
         b.tvRound.text = "Putaran ${SwitcherService.currentRound}"
         b.tvCountdown.text = "${SwitcherService.countdown}"
