@@ -57,11 +57,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
-            if (!AppSwitcherAccessibilityService.isRunning()) {
-                Toast.makeText(this, "Aktifkan Accessibility Service dulu!", Toast.LENGTH_LONG).show()
-                openAccessibilitySettings()
-                return@setOnClickListener
-            }
             if (prefs.loadApps().isEmpty()) {
                 Toast.makeText(this, "Pilih minimal 1 aplikasi", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
