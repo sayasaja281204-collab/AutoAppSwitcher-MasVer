@@ -23,7 +23,7 @@
             <ImageView
                 android:layout_width="50dp"
                 android:layout_height="50dp"
-                android:src="@drawable/ic_notification"
+                android:src="@drawable/gambar_anime"
                 app:tint="#2A73FF" />
 
             <LinearLayout
