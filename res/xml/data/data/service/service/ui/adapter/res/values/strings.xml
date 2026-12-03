@@ -1,4 +1,0 @@
-<resources>
-    <string name="app_name">Auto App Switcher</string>
-    <string name="accessibility_desc">Auto App Switcher membutuhkan akses ini untuk berpindah aplikasi secara otomatis sesuai jadwal rotasi. Tidak ada data yang dikumpulkan.</string>
-</resources>
