@@ -91,37 +91,42 @@ class SwitcherService : Service() {
                         ?: launchFallback(pkg)
                 }
 
-                // --- LOGIKA MENUNGGU CENTANG NYALA ---
-                // Tunggu 3 detik agar layar loading game muncul dulu
-                countdown = 3
-                for (s in 3 downTo 1) {
+                // --- LOGIKA BARU: MENUNGGU TULISAN PERSETUJUAN ---
+                // Tunggu 5 detik pertama agar game mulai loading
+                countdown = 5
+                for (s in 5 downTo 1) {
                     if (!isRunning || isPaused) break
                     countdown = s
                     notifyUI()
                     delay(1000)
                 }
 
-                // Pantau status CheckBox
-                var isCheckboxChecked = false
+                var isWaiting = true
                 countdown = 0
                 
-                while (isActive && isRunning && !isCheckboxChecked) {
+                while (isActive && isRunning && isWaiting) {
                     if (isPaused) { delay(1000); continue }
                     
-                    // Tanya ke AccessibilityService, apa ada centang yang nyala?
-                    val checked = AppSwitcherAccessibilityService.instance?.isAnyCheckboxChecked() ?: false
+                    val screenText = AppSwitcherAccessibilityService.instance?.getScreenText() ?: ""
                     
-                    if (checked) {
-                        // CENTANG NYALA! Keluar dari loop dan langsung pindah
-                        isCheckboxChecked = true
+                    // Kita cari tulisan persetujuan khas Moonton
+                    if (screenText.contains("saya telah membaca") || 
+                        screenText.contains("menyetujui") || 
+                        screenText.contains("persetujuan dan kebijakan")) {
+                        
+                        // TULISAN DITEMUKAN! 
+                        // Karena centangnya nyala otomatis barengan sama tulisan ini,
+                        // kita kasih jeda 2 detik saja biar centangnya sempat nyala visualnya.
+                        delay(2000) 
+                        isWaiting = false // LANGSUNG PINDAH!
                     } else {
                         delay(500) // Cek tiap setengah detik
                     }
                     
-                    // SAFETY TIMER: Kalau 90 detik tidak ada centang (misal buka WA), paksa pindah
+                    // SAFETY TIMER: Kalau 60 detik ga nemu tulisan itu (misal buka WA), paksa pindah
                     countdown++
-                    if (countdown > 180) { 
-                        isCheckboxChecked = true
+                    if (countdown > 120) { 
+                        isWaiting = false
                     }
                     
                     updateNotif()
@@ -173,7 +178,7 @@ class SwitcherService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Auto App Switcher • Putaran $currentRound")
-            .setContentText("▶ $currentApp | ⏭ Menunggu Centang Nyala...")
+            .setContentText("▶ $currentApp | ⏭ Menunggu Persetujuan...")
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(openIntent)
