@@ -87,7 +87,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDashboard() {
-        // b.tvCurrentApp.text = SwitcherService.currentApp // <--- BARIS INI DIHAPUS
+        // Di versi ini, tvCurrentApp sudah ada di layout baru
+        b.tvCurrentApp.text = "▶ ${SwitcherService.currentApp}"
         b.tvNextApp.text = SwitcherService.nextApp
         b.tvRound.text = "Putaran ${SwitcherService.currentRound}"
         b.tvCountdown.text = "${SwitcherService.countdown}"
