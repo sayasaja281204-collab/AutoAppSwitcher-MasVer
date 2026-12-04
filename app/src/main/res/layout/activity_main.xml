@@ -85,6 +85,7 @@
                     android:textColor="#888888"
                     android:textSize="12sp" />
             </LinearLayout>
+            
             <ImageView
                 android:layout_width="24dp"
                 android:layout_height="24dp"
@@ -164,14 +165,18 @@
 
                 <TextView
                     android:id="@+id/tvCurrentApp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:text="▶ Sedang Aktif"
                     android:textColor="#2A73FF"
                     android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
+                    android:textStyle="bold" />
 
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#D0DDF0" android:layout_marginVertical="12dp"/>
+                <View 
+                    android:layout_width="match_parent" 
+                    android:layout_height="1dp" 
+                    android:background="#D0DDF0" 
+                    android:layout_marginVertical="12dp"/>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -183,8 +188,20 @@
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Berikutnya" android:textColor="#888888" android:textSize="12sp"/>
-                        <TextView android:id="@+id/tvNextApp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textColor="#1A1A1A" android:textSize="14sp" android:textStyle="bold"/>
+                        <TextView 
+                            android:layout_width="wrap_content" 
+                            android:layout_height="wrap_content" 
+                            android:text="Berikutnya" 
+                            android:textColor="#888888" 
+                            android:textSize="12sp"/>
+                        <TextView 
+                            android:id="@+id/tvNextApp" 
+                            android:layout_width="wrap_content" 
+                            android:layout_height="wrap_content" 
+                            android:text="-" 
+                            android:textColor="#1A1A1A" 
+                            android:textSize="14sp" 
+                            android:textStyle="bold"/>
                     </LinearLayout>
 
                     <LinearLayout
@@ -192,8 +209,20 @@
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
-                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="App" android:textColor="#888888" android:textSize="12sp"/>
-                        <TextView android:id="@+id/tvAppCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 APP" android:textColor="#1A1A1A" android:textSize="14sp" android:textStyle="bold"/>
+                        <TextView 
+                            android:layout_width="wrap_content" 
+                            android:layout_height="wrap_content" 
+                            android:text="App" 
+                            android:textColor="#888888" 
+                            android:textSize="12sp"/>
+                        <TextView 
+                            android:id="@+id/tvAppCount" 
+                            android:layout_width="wrap_content" 
+                            android:layout_height="wrap_content" 
+                            android:text="0 APP" 
+                            android:textColor="#1A1A1A" 
+                            android:textSize="14sp" 
+                            android:textStyle="bold"/>
                     </LinearLayout>
 
                     <TextView
@@ -290,7 +319,12 @@
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Putaran 1 (detik)" android:textColor="#888888" android:textSize="12sp"/>
+                    <TextView 
+                        android:layout_width="wrap_content" 
+                        android:layout_height="wrap_content" 
+                        android:text="Putaran 1 (detik)" 
+                        android:textColor="#888888" 
+                        android:textSize="12sp"/>
                     <EditText
                         android:id="@+id/etDur1"
                         android:layout_width="match_parent"
@@ -308,7 +342,12 @@
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Putaran 2 (detik)" android:textColor="#888888" android:textSize="12sp"/>
+                    <TextView 
+                        android:layout_width="wrap_content" 
+                        android:layout_height="wrap_content" 
+                        android:text="Putaran 2 (detik)" 
+                        android:textColor="#888888" 
+                        android:textSize="12sp"/>
                     <EditText
                         android:id="@+id/etDur2"
                         android:layout_width="match_parent"
