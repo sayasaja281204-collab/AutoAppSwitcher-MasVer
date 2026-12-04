@@ -49,6 +49,7 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
         } catch (e: Exception) { false }
     }
 
+    // Inisialisasi tangkapan layar
     fun initScreenCapture(resultCode: Int, data: Intent) {
         val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjection = projectionManager.getMediaProjection(resultCode, data)
@@ -74,6 +75,7 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
         isReadyForScreenshot = true
     }
 
+    // Fungsi pengecekan warna (Kuning / Centang Nyala)
     fun checkLoadingPixel(onResult: (Boolean) -> Unit) {
         if (!isReadyForScreenshot || imageReader == null) {
             onResult(false)
@@ -95,28 +97,38 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
                 bitmap.copyPixelsFromBuffer(buffer)
                 image.close()
 
-                // --- TITIK FOKUS PENGECEKAN WARNA ---
-                // Kita cek area bawah layar tempat loading bar/centang berada.
-                // x = tengah layar, y = 85% dari atas layar (bawah)
-                val x = bitmap.width / 2
+                // Area fokus (Y = 85% dari atas, artinya di bagian bawah tempat loading bar)
                 val y = (bitmap.height * 0.85).toInt()
                 
-                val pixelColor = bitmap.getPixel(x, y)
-                
-                val r = (pixelColor shr 16) and 0xff
-                val g = (pixelColor shr 8) and 0xff
-                val b = pixelColor and 0xff
+                // Kita cek 3 titik (Kiri, Tengah, Kanan) biar kalau garis kuning baru jalan dikit langsung ketahuan
+                val xKiri = (bitmap.width * 0.2).toInt()   // 20% dari kiri
+                val xTengah = bitmap.width / 2             // 50% (tengah)
+                val xKanan = (bitmap.width * 0.8).toInt()  // 80% dari kiri
 
-                // Warna kuning: R dan G tinggi, B rendah
-                val isYellow = r > 150 && g > 150 && b < 100
-                // Warna putih/terang (centang nyala)
-                val isBright = r > 200 && g > 200 && b > 200
+                val isYellowLeft = checkColor(bitmap.getPixel(xKiri, y))
+                val isYellowCenter = checkColor(bitmap.getPixel(xTengah, y))
+                val isYellowRight = checkColor(bitmap.getPixel(xKanan, y))
 
-                onResult(isYellow || isBright)
+                // Jika salah satu titik ada yang berwarna kuning/terang, anggap TRUE
+                onResult(isYellowLeft || isYellowCenter || isYellowRight)
             } else {
                 onResult(false)
             }
         }, 100)
+    }
+
+    // Fungsi pendeteksi warna kuning / putih terang
+    private fun checkColor(pixelColor: Int): Boolean {
+        val r = (pixelColor shr 16) and 0xff
+        val g = (pixelColor shr 8) and 0xff
+        val b = pixelColor and 0xff
+
+        // Warna kuning: Red & Green tinggi, Blue rendah
+        val isYellow = r > 180 && g > 150 && b < 100
+        // Warna putih/terang (centang nyala)
+        val isBright = r > 220 && g > 220 && b > 220
+
+        return isYellow || isBright
     }
 
     companion object {
