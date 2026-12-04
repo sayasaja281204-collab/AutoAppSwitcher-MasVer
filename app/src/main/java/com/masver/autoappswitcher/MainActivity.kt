@@ -3,6 +3,7 @@ package com.masver.autoappswitcher
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,16 @@ class MainActivity : AppCompatActivity() {
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    // Launcher untuk meminta izin Screenshot
+    private val screenCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            AppSwitcherAccessibilityService.instance?.initScreenCapture(result.resultCode, result.data!!)
+            sendServiceAction(SwitcherService.ACTION_START)
+        } else {
+            Toast.makeText(this, "Izin rekam layar ditolak! Aplikasi tidak bisa mendeteksi loading.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +68,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
+            if (!AppSwitcherAccessibilityService.isRunning()) {
+                Toast.makeText(this, "Aktifkan Accessibility Service dulu!", Toast.LENGTH_LONG).show()
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                return@setOnClickListener
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivity(intent)
@@ -69,13 +86,16 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             
-            sendServiceAction(SwitcherService.ACTION_START)
+            // Minta izin rekam layar sebelum mulai
+            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            val captureIntent = projectionManager.createScreenCaptureIntent()
+            screenCaptureLauncher.launch(captureIntent)
         }
 
         b.btnPause.setOnClickListener { sendServiceAction(SwitcherService.ACTION_PAUSE) }
         b.btnResume.setOnClickListener { sendServiceAction(SwitcherService.ACTION_RESUME) }
         b.btnStop.setOnClickListener { sendServiceAction(SwitcherService.ACTION_STOP) }
-        b.btnAccessibility.setOnClickListener { openAccessibilitySettings() }
+        b.btnAccessibility.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
         SwitcherService.onStateUpdate = { runOnUiThread { updateDashboard() } }
     }
@@ -87,7 +107,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDashboard() {
-        // Di versi ini, tvCurrentApp sudah ada di layout baru
         b.tvCurrentApp.text = "▶ ${SwitcherService.currentApp}"
         b.tvNextApp.text = SwitcherService.nextApp
         b.tvRound.text = "Putaran ${SwitcherService.currentRound}"
@@ -102,10 +121,6 @@ class MainActivity : AppCompatActivity() {
         
         b.tvAccStatus.text = if (AppSwitcherAccessibilityService.isRunning())
             "Accessibility : ON" else "Accessibility : OFF"
-    }
-
-    private fun openAccessibilitySettings() {
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
     }
 
     private fun checkPermissions() {
