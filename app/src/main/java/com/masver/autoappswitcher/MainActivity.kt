@@ -3,7 +3,6 @@ package com.masver.autoappswitcher
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +13,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.masver.autoappswitcher.data.PrefsManager
 import com.masver.autoappswitcher.databinding.ActivityMainBinding
-import com.masver.autoappswitcher.service.AppSwitcherAccessibilityService
 import com.masver.autoappswitcher.service.SwitcherService
 
 class MainActivity : AppCompatActivity() {
@@ -25,16 +23,6 @@ class MainActivity : AppCompatActivity() {
     private val notifPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-
-    // Launcher untuk meminta izin Screenshot (Rekam Layar)
-    private val screenCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
-            AppSwitcherAccessibilityService.instance?.initScreenCapture(result.resultCode, result.data!!)
-            sendServiceAction(SwitcherService.ACTION_START)
-        } else {
-            Toast.makeText(this, "Izin rekam layar ditolak! Aplikasi tidak bisa mendeteksi loading.", Toast.LENGTH_LONG).show()
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +56,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
-            // CEK AKSESIBILITAS LANGSUNG DARI SISTEM ANDROID (ANTI-BUG)
+            // 1. CEK AKSESIBILITAS LANGSUNG DARI SISTEM ANDROID
             val isAccEnabled = try {
                 val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
                 enabledServices?.contains(packageName) == true
@@ -80,7 +68,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // CEK IZIN OVERLAY (TAMPIL DI ATAS APLIKASI LAIN)
+            // 2. CEK IZIN OVERLAY (TAMPIL DI ATAS APLIKASI LAIN)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivity(intent)
@@ -88,15 +76,14 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            // 3. CEK APAKAH ADA APLIKASI YANG DIPILIH
             if (prefs.loadApps().isEmpty()) {
                 Toast.makeText(this, "Pilih minimal 1 aplikasi", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             
-            // MINTA IZIN REKAM LAYAR
-            val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val captureIntent = projectionManager.createScreenCaptureIntent()
-            screenCaptureLauncher.launch(captureIntent)
+            // 4. LANGSUNG JALANKAN SERVICE (TANPA IZIN REKAM LAYAR)
+            sendServiceAction(SwitcherService.ACTION_START)
         }
 
         b.btnPause.setOnClickListener { sendServiceAction(SwitcherService.ACTION_PAUSE) }
@@ -107,7 +94,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) 
         }
 
-        // Callback update UI dari Service
+        // Callback untuk update tampilan Dashboard
         SwitcherService.onStateUpdate = { runOnUiThread { updateDashboard() } }
     }
 
@@ -130,7 +117,7 @@ class MainActivity : AppCompatActivity() {
             else -> "Idle"
         }
         
-        // CEK STATUS AKSESIBILITAS DARI SISTEM (ANTI-BUG)
+        // Cek Status Aksesibilitas dari sistem
         val isAccEnabled = try {
             val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             enabledServices?.contains(packageName) == true
