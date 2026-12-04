@@ -3,14 +3,8 @@ package com.masver.autoappswitcher.service
 import android.app.*
 import android.content.Context
 import android.content.Intent
-import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
-import android.view.Gravity
-import android.view.LayoutInflater
-import android.view.View
-import android.view.WindowManager
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.masver.autoappswitcher.MainActivity
 import com.masver.autoappswitcher.R
@@ -27,7 +21,6 @@ class SwitcherService : Service() {
         const val ACTION_PAUSE = "com.masver.PAUSE"
         const val ACTION_RESUME = "com.masver.RESUME"
         const val ACTION_STOP = "com.masver.STOP"
-        const val ACTION_NEXT = "com.masver.NEXT"
 
         var isRunning = false
         var isPaused = false
@@ -44,12 +37,6 @@ class SwitcherService : Service() {
     private var job: Job? = null
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
-    private var windowManager: WindowManager? = null
-    private var overlayView: View? = null
-    private var tvOverlayCountdown: TextView? = null
-    private var btnOverlayPause: TextView? = null
-    private var skipCurrentApp = false
-
     override fun onCreate() {
         super.onCreate()
         prefs = PrefsManager(this)
@@ -59,10 +46,9 @@ class SwitcherService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> startSwitching()
-            ACTION_PAUSE -> { isPaused = true; job?.cancel(); updateOverlay(); updateNotif(); notifyUI() }
+            ACTION_PAUSE -> { isPaused = true; job?.cancel(); updateNotif(); notifyUI() }
             ACTION_RESUME -> if (isRunning && isPaused) { isPaused = false; startSwitching(resume = true) }
             ACTION_STOP -> stopSwitching()
-            ACTION_NEXT -> { skipCurrentApp = true; updateOverlay() }
         }
         return START_STICKY
     }
@@ -76,7 +62,6 @@ class SwitcherService : Service() {
             isPaused = false
             currentRound = 1
             totalApps = apps.size
-            showOverlay() // Memunculkan tombol melayang pertama kali
         } else {
             isRunning = true
         }
@@ -95,94 +80,57 @@ class SwitcherService : Service() {
                     currentRound = if (currentRound == 1) 2 else 1
                 }
 
-                val duration = if (currentRound == 1) prefs.duration1 else prefs.duration2
                 val pkg = appsList[appIndex]
                 val nextIdx = (appIndex + 1) % appsList.size
 
                 currentApp = getAppName(pkg)
                 nextApp = getAppName(appsList[nextIdx])
-                skipCurrentApp = false
 
                 withContext(Dispatchers.Main) {
-                    // BUKA APLIKASI TUJUAN
                     AppSwitcherAccessibilityService.instance?.launchPackage(pkg)
                         ?: launchFallback(pkg)
-                    
-                    // PASTIKAN TOMBOL MELAYANG MUNCUL SAAT PINDAH APLIKASI
-                    if (overlayView == null) {
-                        showOverlay()
-                    }
                 }
 
-                countdown = duration
-                for (s in duration downTo 1) {
-                    if (!isRunning || isPaused || skipCurrentApp) break
+                // --- LOGIKA MENUNGGU CENTANG NYALA ---
+                // Tunggu 3 detik agar layar loading game muncul dulu
+                countdown = 3
+                for (s in 3 downTo 1) {
+                    if (!isRunning || isPaused) break
                     countdown = s
-                    withContext(Dispatchers.Main) { updateOverlay() }
-                    updateNotif()
                     notifyUI()
                     delay(1000)
+                }
+
+                // Pantau status CheckBox
+                var isCheckboxChecked = false
+                countdown = 0
+                
+                while (isActive && isRunning && !isCheckboxChecked) {
+                    if (isPaused) { delay(1000); continue }
+                    
+                    // Tanya ke AccessibilityService, apa ada centang yang nyala?
+                    val checked = AppSwitcherAccessibilityService.instance?.isAnyCheckboxChecked() ?: false
+                    
+                    if (checked) {
+                        // CENTANG NYALA! Keluar dari loop dan langsung pindah
+                        isCheckboxChecked = true
+                    } else {
+                        delay(500) // Cek tiap setengah detik
+                    }
+                    
+                    // SAFETY TIMER: Kalau 90 detik tidak ada centang (misal buka WA), paksa pindah
+                    countdown++
+                    if (countdown > 180) { 
+                        isCheckboxChecked = true
+                    }
+                    
+                    updateNotif()
+                    notifyUI()
                 }
 
                 appIndex++
                 notifyUI()
             }
-        }
-    }
-
-    private fun showOverlay() {
-        if (overlayView != null) return
-
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        overlayView = inflater.inflate(R.layout.layout_overlay, null)
-
-        tvOverlayCountdown = overlayView?.findViewById(R.id.tvOverlayCountdown)
-        btnOverlayPause = overlayView?.findViewById(R.id.btnOverlayPause)
-
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        )
-        params.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        params.x = 20
-        params.y = 0
-
-        overlayView?.findViewById<TextView>(R.id.btnOverlayPause)?.setOnClickListener {
-            if (isPaused) {
-                startService(Intent(this, SwitcherService::class.java).setAction(ACTION_RESUME))
-            } else {
-                startService(Intent(this, SwitcherService::class.java).setAction(ACTION_PAUSE))
-            }
-        }
-
-        overlayView?.findViewById<TextView>(R.id.btnOverlayNext)?.setOnClickListener {
-            startService(Intent(this, SwitcherService::class.java).setAction(ACTION_NEXT))
-        }
-
-        overlayView?.findViewById<TextView>(R.id.btnOverlayStop)?.setOnClickListener {
-            startService(Intent(this, SwitcherService::class.java).setAction(ACTION_STOP))
-        }
-
-        try {
-            windowManager?.addView(overlayView, params)
-        } catch (e: Exception) { 
-            // Gagal menampilkan, biasanya karena izin overlay belum diberikan
-        }
-    }
-
-    private fun updateOverlay() {
-        tvOverlayCountdown?.text = countdown.toString()
-        btnOverlayPause?.text = if (isPaused) "▶" else "II"
-    }
-
-    private fun removeOverlay() {
-        if (overlayView != null) {
-            try { windowManager?.removeView(overlayView) } catch (e: Exception) {}
-            overlayView = null
         }
     }
 
@@ -206,7 +154,6 @@ class SwitcherService : Service() {
         isPaused = false
         countdown = 0
         job?.cancel()
-        removeOverlay()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         notifyUI()
@@ -226,7 +173,7 @@ class SwitcherService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Auto App Switcher • Putaran $currentRound")
-            .setContentText("▶ $currentApp | ⏭ $nextApp | ⏱ ${countdown}s")
+            .setContentText("▶ $currentApp | ⏭ Menunggu Centang Nyala...")
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(openIntent)
@@ -247,7 +194,6 @@ class SwitcherService : Service() {
         isRunning = false
         job?.cancel()
         scope.cancel()
-        removeOverlay()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
