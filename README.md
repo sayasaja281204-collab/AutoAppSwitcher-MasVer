@@ -1,1 +1,2 @@
 # AutoAppSwitcher-MasVer
+.
