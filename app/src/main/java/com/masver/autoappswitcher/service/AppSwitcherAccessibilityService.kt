@@ -2,10 +2,27 @@ package com.masver.autoappswitcher.service
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 
 class AppSwitcherAccessibilityService : AccessibilityService() {
+
+    private var mediaProjection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+    
+    var isReadyForScreenshot = false
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -17,6 +34,9 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        mediaProjection?.stop()
+        virtualDisplay?.release()
+        imageReader?.close()
         instance = null
     }
 
@@ -29,22 +49,74 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
         } catch (e: Exception) { false }
     }
 
-    // Fungsi untuk mengambil semua teks di layar (dibikin huruf kecil semua biar gampang dicari)
-    fun getScreenText(): String {
-        val root = rootInActiveWindow ?: return ""
-        val stringBuilder = StringBuilder()
-        findTextInNode(root, stringBuilder)
-        return stringBuilder.toString().lowercase()
+    fun initScreenCapture(resultCode: Int, data: Intent) {
+        val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        mediaProjection = projectionManager.getMediaProjection(resultCode, data)
+        
+        val metrics = DisplayMetrics()
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.currentWindowMetrics.bounds
+            metrics.widthPixels = bounds.width()
+            metrics.heightPixels = bounds.height()
+            metrics.densityDpi = resources.displayMetrics.densityDpi
+        } else {
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay.getRealMetrics(metrics)
+        }
+
+        imageReader = ImageReader.newInstance(metrics.widthPixels, metrics.heightPixels, PixelFormat.RGBA_8888, 2)
+        
+        virtualDisplay = mediaProjection?.createVirtualDisplay(
+            "ScreenCapture", metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader?.surface, null, null
+        )
+        isReadyForScreenshot = true
     }
 
-    private fun findTextInNode(node: AccessibilityNodeInfo?, sb: StringBuilder) {
-        if (node == null) return
-        if (node.text != null) {
-            sb.append(node.text.toString()).append(" ")
+    fun checkLoadingPixel(onResult: (Boolean) -> Unit) {
+        if (!isReadyForScreenshot || imageReader == null) {
+            onResult(false)
+            return
         }
-        for (i in 0 until node.childCount) {
-            findTextInNode(node.getChild(i), sb)
-        }
+
+        Handler(Looper.getMainLooper()).postDelayed({
+            val image = imageReader?.acquireLatestImage()
+            if (image != null) {
+                val planes = image.planes
+                val buffer = planes[0].buffer
+                val pixelStride = planes[0].pixelStride
+                val rowStride = planes[0].rowStride
+                val rowPadding = rowStride - pixelStride * image.width
+                val bitmap = Bitmap.createBitmap(
+                    image.width + rowPadding / pixelStride,
+                    image.height, Bitmap.Config.ARGB_8888
+                )
+                bitmap.copyPixelsFromBuffer(buffer)
+                image.close()
+
+                // --- TITIK FOKUS PENGECEKAN WARNA ---
+                // Kita cek area bawah layar tempat loading bar/centang berada.
+                // x = tengah layar, y = 85% dari atas layar (bawah)
+                val x = bitmap.width / 2
+                val y = (bitmap.height * 0.85).toInt()
+                
+                val pixelColor = bitmap.getPixel(x, y)
+                
+                val r = (pixelColor shr 16) and 0xff
+                val g = (pixelColor shr 8) and 0xff
+                val b = pixelColor and 0xff
+
+                // Warna kuning: R dan G tinggi, B rendah
+                val isYellow = r > 150 && g > 150 && b < 100
+                // Warna putih/terang (centang nyala)
+                val isBright = r > 200 && g > 200 && b > 200
+
+                onResult(isYellow || isBright)
+            } else {
+                onResult(false)
+            }
+        }, 100)
     }
 
     companion object {
