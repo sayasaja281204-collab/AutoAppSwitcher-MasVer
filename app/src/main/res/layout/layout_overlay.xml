@@ -1,54 +1,254 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:gravity="center|end"
-    android:padding="10dp">
+package com.masver.autoappswitcher.service
 
-    <TextView
-        android:id="@+id/tvOverlayCountdown"
-        android:layout_width="70dp"
-        android:layout_height="70dp"
-        android:text="0"
-        android:textColor="#FFFFFF"
-        android:textSize="24sp"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:background="@drawable/bg_circle_overlay"
-        android:layout_marginBottom="16dp"/>
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.IBinder
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.app.NotificationCompat
+import com.masver.autoappswitcher.MainActivity
+import com.masver.autoappswitcher.R
+import com.masver.autoappswitcher.data.PrefsManager
+import kotlinx.coroutines.*
 
-    <TextView
-        android:id="@+id/btnOverlayPause"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        android:text="II"
-        android:textColor="#FFFFFF"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:background="@drawable/bg_btn_overlay"
-        android:layout_marginBottom="16dp"/>
+class SwitcherService : Service() {
 
-    <TextView
-        android:id="@+id/btnOverlayNext"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        android:text="▶"
-        android:textColor="#FFFFFF"
-        android:textSize="20sp"
-        android:gravity="center"
-        android:background="@drawable/bg_btn_overlay"
-        android:layout_marginBottom="16dp"/>
+    companion object {
+        const val CHANNEL_ID = "switcher_channel"
+        const val NOTIF_ID = 1001
 
-    <TextView
-        android:id="@+id/btnOverlayStop"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
-        android:text="■"
-        android:textColor="#FFFFFF"
-        android:textSize="20sp"
-        android:gravity="center"
-        android:background="@drawable/bg_btn_overlay_stop" />
+        const val ACTION_START = "com.masver.START"
+        const val ACTION_PAUSE = "com.masver.PAUSE"
+        const val ACTION_RESUME = "com.masver.RESUME"
+        const val ACTION_STOP = "com.masver.STOP"
+        const val ACTION_NEXT = "com.masver.NEXT"
 
-</LinearLayout>
+        var isRunning = false
+        var isPaused = false
+        var currentApp: String = "-"
+        var nextApp: String = "-"
+        var currentRound: Int = 1
+        var countdown: Int = 0
+        var totalApps: Int = 0
+
+        var onStateUpdate: (() -> Unit)? = null
+    }
+
+    private lateinit var prefs: PrefsManager
+    private var job: Job? = null
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    private var windowManager: WindowManager? = null
+    private var overlayView: View? = null
+    private var tvOverlayCountdown: TextView? = null
+    private var btnOverlayPause: TextView? = null
+    private var skipCurrentApp = false
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = PrefsManager(this)
+        createChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> startSwitching()
+            ACTION_PAUSE -> { isPaused = true; job?.cancel(); updateOverlay(); updateNotif(); notifyUI() }
+            ACTION_RESUME -> if (isRunning && isPaused) { isPaused = false; startSwitching(resume = true) }
+            ACTION_STOP -> stopSwitching()
+            ACTION_NEXT -> { skipCurrentApp = true; updateOverlay() }
+        }
+        return START_STICKY
+    }
+
+    private fun startSwitching(resume: Boolean = false) {
+        val apps = prefs.loadApps()
+        if (apps.isEmpty()) { stopSelf(); return }
+
+        if (!resume) {
+            isRunning = true
+            isPaused = false
+            currentRound = 1
+            totalApps = apps.size
+            showOverlay() // Memunculkan tombol melayang
+        } else {
+            isRunning = true
+        }
+
+        startForeground(NOTIF_ID, buildNotification())
+
+        job?.cancel()
+        job = scope.launch {
+            var appIndex = 0
+            while (isActive && isRunning) {
+                val appsList = prefs.loadApps()
+                if (appsList.isEmpty()) break
+
+                if (appIndex >= appsList.size) {
+                    appIndex = 0
+                    currentRound = if (currentRound == 1) 2 else 1
+                }
+
+                val pkg = appsList[appIndex]
+                val nextIdx = (appIndex + 1) % appsList.size
+
+                currentApp = getAppName(pkg)
+                nextApp = getAppName(appsList[nextIdx])
+                skipCurrentApp = false
+
+                withContext(Dispatchers.Main) {
+                    AppSwitcherAccessibilityService.instance?.launchPackage(pkg)
+                        ?: launchFallback(pkg)
+                    
+                    if (overlayView == null) {
+                        showOverlay()
+                    }
+                }
+
+                // --- TIMER PRESISI (Ganti angka 15 sesuai kebutuhan) ---
+                val waitTime = if (currentRound == 1) prefs.duration1 else prefs.duration2
+                // Jika Anda ingin mengunci waktu tetap 15 detik untuk game, ganti baris di atas jadi:
+                // val waitTime = 15 
+
+                countdown = waitTime
+                for (s in waitTime downTo 1) {
+                    if (!isRunning || isPaused || skipCurrentApp) break
+                    countdown = s
+                    withContext(Dispatchers.Main) { updateOverlay() }
+                    updateNotif()
+                    notifyUI()
+                    delay(1000)
+                }
+
+                appIndex++
+                notifyUI()
+            }
+        }
+    }
+
+    private fun showOverlay() {
+        if (overlayView != null) return
+
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
+        overlayView = inflater.inflate(R.layout.layout_overlay, null)
+
+        tvOverlayCountdown = overlayView?.findViewById(R.id.tvOverlayCountdown)
+        btnOverlayPause = overlayView?.findViewById(R.id.btnOverlayPause)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+        params.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        params.x = 20
+        params.y = 0
+
+        overlayView?.findViewById<TextView>(R.id.btnOverlayPause)?.setOnClickListener {
+            if (isPaused) {
+                startService(Intent(this, SwitcherService::class.java).setAction(ACTION_RESUME))
+            } else {
+                startService(Intent(this, SwitcherService::class.java).setAction(ACTION_PAUSE))
+            }
+        }
+
+        overlayView?.findViewById<TextView>(R.id.btnOverlayNext)?.setOnClickListener {
+            startService(Intent(this, SwitcherService::class.java).setAction(ACTION_NEXT))
+        }
+
+        overlayView?.findViewById<TextView>(R.id.btnOverlayStop)?.setOnClickListener {
+            startService(Intent(this, SwitcherService::class.java).setAction(ACTION_STOP))
+        }
+
+        try {
+            windowManager?.addView(overlayView, params)
+        } catch (e: Exception) { }
+    }
+
+    private fun updateOverlay() {
+        tvOverlayCountdown?.text = countdown.toString()
+        btnOverlayPause?.text = if (isPaused) "▶" else "II"
+    }
+
+    private fun removeOverlay() {
+        if (overlayView != null) {
+            try { windowManager?.removeView(overlayView) } catch (e: Exception) {}
+            overlayView = null
+        }
+    }
+
+    private fun launchFallback(pkg: String) {
+        try {
+            val i = packageManager.getLaunchIntentForPackage(pkg)
+            i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            i?.let { startActivity(it) }
+        } catch (_: Exception) {}
+    }
+
+    private fun getAppName(pkg: String): String {
+        return try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info).toString()
+        } catch (e: Exception) { pkg }
+    }
+
+    private fun stopSwitching() {
+        isRunning = false
+        isPaused = false
+        countdown = 0
+        job?.cancel()
+        removeOverlay()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        notifyUI()
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val chan = NotificationChannel(CHANNEL_ID, "Auto App Switcher", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(chan)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val openIntent = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val stopIntent = PendingIntent.getService(this, 1, Intent(this, SwitcherService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pauseIntent = PendingIntent.getService(this, 2, Intent(this, SwitcherService::class.java).setAction(if (isPaused) ACTION_RESUME else ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Auto App Switcher • Putaran $currentRound")
+            .setContentText("▶ $currentApp | ⏭ $nextApp | ⏱ ${countdown}s")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setOngoing(true)
+            .setContentIntent(openIntent)
+            .addAction(0, if (isPaused) "RESUME" else "PAUSE", pauseIntent)
+            .addAction(0, "STOP", stopIntent)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+    }
+
+    private fun updateNotif() {
+        try { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification()) } catch (_: Exception) {}
+    }
+
+    private fun notifyUI() { onStateUpdate?.invoke() }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        job?.cancel()
+        scope.cancel()
+        removeOverlay()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
