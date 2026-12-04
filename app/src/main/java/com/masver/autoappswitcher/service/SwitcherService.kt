@@ -91,42 +91,39 @@ class SwitcherService : Service() {
                         ?: launchFallback(pkg)
                 }
 
-                // --- LOGIKA BARU: MENUNGGU TULISAN PERSETUJUAN ---
-                // Tunggu 5 detik pertama agar game mulai loading
-                countdown = 5
-                for (s in 5 downTo 1) {
-                    if (!isRunning || isPaused) break
-                    countdown = s
-                    notifyUI()
-                    delay(1000)
-                }
-
-                var isWaiting = true
-                countdown = 0
+                // --- LOGIKA DETEKSI WARNA KUNING / CENTANG ---
+                delay(4000) // Tunggu 4 detik agar layar loading game terbuka penuh
                 
-                while (isActive && isRunning && isWaiting) {
+                var isSwitching = true
+                countdown = 0
+                var colorFoundCount = 0
+
+                while (isActive && isRunning && isSwitching) {
                     if (isPaused) { delay(1000); continue }
                     
-                    val screenText = AppSwitcherAccessibilityService.instance?.getScreenText() ?: ""
-                    
-                    // Kita cari tulisan persetujuan khas Moonton
-                    if (screenText.contains("saya telah membaca") || 
-                        screenText.contains("menyetujui") || 
-                        screenText.contains("persetujuan dan kebijakan")) {
-                        
-                        // TULISAN DITEMUKAN! 
-                        // Karena centangnya nyala otomatis barengan sama tulisan ini,
-                        // kita kasih jeda 2 detik saja biar centangnya sempat nyala visualnya.
-                        delay(2000) 
-                        isWaiting = false // LANGSUNG PINDAH!
-                    } else {
-                        delay(500) // Cek tiap setengah detik
+                    var foundColor = false
+                    withContext(Dispatchers.Main) {
+                        AppSwitcherAccessibilityService.instance?.checkLoadingPixel { result ->
+                            foundColor = result
+                        }
                     }
                     
-                    // SAFETY TIMER: Kalau 60 detik ga nemu tulisan itu (misal buka WA), paksa pindah
+                    delay(500) // Jeda 0.5 detik untuk screenshot
+
+                    if (foundColor) {
+                        colorFoundCount++
+                        // Jika terdeteksi kuning/terang 2 kali berturut-turut (1 detik), PINDAH!
+                        if (colorFoundCount >= 2) {
+                            isSwitching = false
+                        }
+                    } else {
+                        colorFoundCount = 0
+                    }
+                    
+                    // Safety timer (maksimal 60 detik)
                     countdown++
-                    if (countdown > 120) { 
-                        isWaiting = false
+                    if (countdown > 120) {
+                        isSwitching = false
                     }
                     
                     updateNotif()
@@ -178,7 +175,7 @@ class SwitcherService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Auto App Switcher • Putaran $currentRound")
-            .setContentText("▶ $currentApp | ⏭ Menunggu Persetujuan...")
+            .setContentText("▶ $currentApp | ⏭ Menunggu Loading Kuning...")
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setContentIntent(openIntent)
