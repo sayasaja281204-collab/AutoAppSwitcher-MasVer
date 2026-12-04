@@ -137,7 +137,7 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Countdown Text & Ikon Pengganti Anime -->
+                <!-- Countdown Text -->
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="150dp"
@@ -152,7 +152,6 @@
                         android:textStyle="bold"
                         android:layout_centerVertical="true" />
                         
-                    <!-- GANTI GAMBAR ANIME DENGAN IKON NOTIFIKASI SEMENTARA -->
                     <ImageView
                         android:layout_width="140dp"
                         android:layout_height="140dp"
@@ -172,10 +171,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"/>
 
-                <!-- Divider -->
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#D0DDF0" android:layout_marginVertical="12dp"/>
 
-                <!-- Status Bawah -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -223,150 +220,6 @@
             <Button
                 android:id="@+id/btnStart"
                 android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="6dp"
-                android:text="Start"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:backgroundTint="#2A73FF" />
-
-            <Button
-                android:id="@+id/btnPause"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="6dp"
-                android:text="Pause"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:backgroundTint="#FFB800" />
-
-            <Button
-                android:id="@+id/btnResume"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="6dp"
-                android:text="Resume"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:backgroundTint="#80D8FF" />
-
-            <Button
-                android:id="@+id/btnStop"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:text="Stop"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:backgroundTint="#FF5252" />
-        </LinearLayout>
-
-        <!-- PENGATURAN DURASI -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_card_light"
-            android:orientation="vertical"
-            android:padding="20dp"
-            android:layout_marginBottom="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="⏱ Durasi Putaran"
-                android:textColor="#1A1A1A"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="12dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Putaran 1 (detik)" android:textColor="#888888" android:textSize="12sp"/>
-                    <EditText
-                        android:id="@+id/etDur1"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:text="15"
-                        android:textColor="#2A73FF"
-                        android:textSize="24sp"
-                        android:textStyle="bold"
-                        android:background="@null" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Putaran 2 (detik)" android:textColor="#888888" android:textSize="12sp"/>
-                    <EditText
-                        android:id="@+id/etDur2"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:text="10"
-                        android:textColor="#2A73FF"
-                        android:textSize="24sp"
-                        android:textStyle="bold"
-                        android:background="@null" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/btnSaveDuration"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="16dp"
-                android:text="💾 Simpan Durasi"
-                android:textColor="#2A73FF"
-                android:backgroundTint="#E8F0FE" />
-        </LinearLayout>
-
-        <!-- TOMBOL PILIH APLIKASI -->
-        <Button
-            android:id="@+id/btnSelectApps"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="📱 Pilih Aplikasi"
-            android:textColor="#2A73FF"
-            android:textStyle="bold"
-            android:backgroundTint="#D0E1FF"
-            android:layout_marginBottom="12dp" />
-
-        <!-- TOMBOL AKSESIBILITAS -->
-        <Button
-            android:id="@+id/btnAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="🔒 Buka Settings Accessibility"
-            android:textColor="#1A1A1A"
-            android:backgroundTint="#FFFFFF" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="© 2024 Mas Ver — Auto App Switcher v1.0"
-            android:textColor="#A0A0A0"
-            android:textSize="12sp"
-            android:gravity="center"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="20dp" />
-
-    </LinearLayout>
-</ScrollView>  android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
