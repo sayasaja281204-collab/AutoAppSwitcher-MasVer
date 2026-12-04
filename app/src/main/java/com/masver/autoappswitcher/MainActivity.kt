@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { }
 
-    // Launcher untuk meminta izin Screenshot
+    // Launcher untuk meminta izin Screenshot (Rekam Layar)
     private val screenCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK && result.data != null) {
             AppSwitcherAccessibilityService.instance?.initScreenCapture(result.resultCode, result.data!!)
@@ -68,12 +68,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         b.btnStart.setOnClickListener {
-            if (!AppSwitcherAccessibilityService.isRunning()) {
+            // CEK AKSESIBILITAS LANGSUNG DARI SISTEM ANDROID (ANTI-BUG)
+            val isAccEnabled = try {
+                val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                enabledServices?.contains(packageName) == true
+            } catch (e: Exception) { false }
+
+            if (!isAccEnabled) {
                 Toast.makeText(this, "Aktifkan Accessibility Service dulu!", Toast.LENGTH_LONG).show()
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 return@setOnClickListener
             }
 
+            // CEK IZIN OVERLAY (TAMPIL DI ATAS APLIKASI LAIN)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
                 startActivity(intent)
@@ -86,7 +93,7 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             
-            // Minta izin rekam layar sebelum mulai
+            // MINTA IZIN REKAM LAYAR
             val projectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             val captureIntent = projectionManager.createScreenCaptureIntent()
             screenCaptureLauncher.launch(captureIntent)
@@ -95,8 +102,12 @@ class MainActivity : AppCompatActivity() {
         b.btnPause.setOnClickListener { sendServiceAction(SwitcherService.ACTION_PAUSE) }
         b.btnResume.setOnClickListener { sendServiceAction(SwitcherService.ACTION_RESUME) }
         b.btnStop.setOnClickListener { sendServiceAction(SwitcherService.ACTION_STOP) }
-        b.btnAccessibility.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        
+        b.btnAccessibility.setOnClickListener { 
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) 
+        }
 
+        // Callback update UI dari Service
         SwitcherService.onStateUpdate = { runOnUiThread { updateDashboard() } }
     }
 
@@ -119,7 +130,13 @@ class MainActivity : AppCompatActivity() {
             else -> "Idle"
         }
         
-        b.tvAccStatus.text = if (AppSwitcherAccessibilityService.isRunning())
+        // CEK STATUS AKSESIBILITAS DARI SISTEM (ANTI-BUG)
+        val isAccEnabled = try {
+            val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            enabledServices?.contains(packageName) == true
+        } catch (e: Exception) { false }
+
+        b.tvAccStatus.text = if (isAccEnabled)
             "Accessibility : ON" else "Accessibility : OFF"
     }
 
