@@ -29,29 +29,22 @@ class AppSwitcherAccessibilityService : AccessibilityService() {
         } catch (e: Exception) { false }
     }
 
-    // Fungsi untuk mengecek apakah ada CheckBox (centang) yang sedang NYALA
-    fun isAnyCheckboxChecked(): Boolean {
-        val root = rootInActiveWindow ?: return false
-        return findCheckedBox(root)
+    // Fungsi untuk mengambil semua teks di layar (dibikin huruf kecil semua biar gampang dicari)
+    fun getScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+        val stringBuilder = StringBuilder()
+        findTextInNode(root, stringBuilder)
+        return stringBuilder.toString().lowercase()
     }
 
-    private fun findCheckedBox(node: AccessibilityNodeInfo?): Boolean {
-        if (node == null) return false
-        
-        // Cek apakah node ini adalah CheckBox atau memiliki status Checked
-        if (node.className == "android.widget.CheckBox" || node.isCheckable) {
-            if (node.isChecked) {
-                return true // Ketemu centang yang nyala!
-            }
+    private fun findTextInNode(node: AccessibilityNodeInfo?, sb: StringBuilder) {
+        if (node == null) return
+        if (node.text != null) {
+            sb.append(node.text.toString()).append(" ")
         }
-        
-        // Cek ke anak-anaknya (recursive)
         for (i in 0 until node.childCount) {
-            if (findCheckedBox(node.getChild(i))) {
-                return true
-            }
+            findTextInNode(node.getChild(i), sb)
         }
-        return false
     }
 
     companion object {
